@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dynamic Weather Dashboard</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(to right, #83a4d4, #b6fbff);
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .container {
+      background: #fff;
+      border-radius: 15px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+      padding: 20px;
+      text-align: center;
+      max-width: 400px;
+      width: 100%;
+    }
+    h1 {
+      margin-bottom: 10px;
+    }
+    .weather-info {
+      margin: 20px 0;
+    }
+    .temp {
+      font-size: 2.5em;
+      font-weight: bold;
+    }
+    .forecast {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 20px;
+    }
+    .day {
+      background: #f1f1f1;
+      padding: 10px;
+      border-radius: 10px;
+    }
+    .day h4 {
+      margin: 5px 0;
+    }
+    .search-box {
+      margin: 10px 0;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+    }
+    .search-box input {
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+    .search-box button {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 5px;
+      background: #4a90e2;
+      color: white;
+      cursor: pointer;
+    }
+    .search-box button:hover {
+      background: #357ab8;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🌤️ Weather Dashboard</h1>
+    <div class="search-box">
+      <input type="text" id="cityInput" placeholder="Enter city name">
+      <button onclick="searchCity()">Search</button>
+    </div>
+    <p id="location">Detecting location...</p>
+    <div class="weather-info">
+      <p class="temp" id="temperature">-- °C</p>
+      <p id="condition">--</p>
+    </div>
+    <h3>3-Day Forecast</h3>
+    <div class="forecast" id="forecast"></div>
+  </div>
+
+  <script>
+    const apiKey = "652eac401e87b063a4ab965737df1a28"; // Replace with your OpenWeatherMap API key
+
+    function getWeatherByCity(city) {
+      fetch(`https://api.openweathermap.org/data/2.5/weather?q=${city}&units=metric&appid=${apiKey}`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.cod === "404") {
+            document.getElementById("location").textContent = "City not found";
+            document.getElementById("temperature").textContent = "-- °C";
+            document.getElementById("condition").textContent = "--";
+            document.getElementById("forecast").innerHTML = "";
+            return;
+          }
+          document.getElementById("location").textContent = data.name;
+          document.getElementById("temperature").textContent = Math.round(data.main.temp) + " °C";
+          document.getElementById("condition").textContent = data.weather[0].description;
+          getForecast(data.coord.lat, data.coord.lon);
+        });
+    }
+
+    function getForecast(lat, lon) {
+      fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&units=metric&appid=${apiKey}`)
+        .then(res => res.json())
+        .then(data => {
+          const forecastContainer = document.getElementById("forecast");
+          forecastContainer.innerHTML = "";
+
+          const daily = {};
+          data.list.forEach(item => {
+            if (item.dt_txt.includes("12:00:00")) {
+              const date = new Date(item.dt_txt).toLocaleDateString("en-US", { weekday: "short" });
+              if (!daily[date] && Object.keys(daily).length < 3) {
+                daily[date] = item;
+              }
+            }
+          });
+
+          Object.keys(daily).forEach(day => {
+            const item = daily[day];
+            const div = document.createElement("div");
+            div.classList.add("day");
+            div.innerHTML = `
+              <h4>${day}</h4>
+              <p>${Math.round(item.main.temp)} °C</p>
+              <p>${item.weather[0].description}</p>
+            `;
+            forecastContainer.appendChild(div);
+          });
+        });
+    }
+
+    function getWeather(lat, lon) {
+      fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=metric&appid=${apiKey}`)
+        .then(res => res.json())
+        .then(data => {
+          document.getElementById("location").textContent = data.name;
+          document.getElementById("temperature").textContent = Math.round(data.main.temp) + " °C";
+          document.getElementById("condition").textContent = data.weather[0].description;
+          getForecast(lat, lon);
+        });
+    }
+
+    function getLocation() {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          pos => getWeather(pos.coords.latitude, pos.coords.longitude),
+          err => {
+            document.getElementById("location").textContent = "Location unavailable";
+          }
+        );
+      } else {
+        document.getElementById("location").textContent = "Geolocation not supported";
+      }
+    }
+
+    function searchCity() {
+      const city = document.getElementById("cityInput").value;
+      if (city) {
+        getWeatherByCity(city);
+      }
+    }
+
+    getLocation();
+  </script>
+</body>
+</html>
